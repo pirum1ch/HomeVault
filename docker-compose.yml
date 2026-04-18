@@ -1,0 +1,68 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: homevault-db
+    environment:
+      POSTGRES_DB: nasdb
+      POSTGRES_USER: homevault
+      POSTGRES_PASSWORD: homevault_secret
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U homevault"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - homevault-network
+
+  # HomeVault Application
+  homevault:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: homevault-app
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: internet
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/nasdb
+      SPRING_DATASOURCE_USERNAME: homevault
+      SPRING_DATASOURCE_PASSWORD: homevault_secret
+      NAS_HOST: 192.168.1.100
+      NAS_SHARE: files
+      NAS_USER: guest
+      NAS_PASS: guest
+      BUFFER_DIR: /app/upload_buffer
+      JWT_SECRET: c2VjcmV0LWtleS1mb3ItZGV2ZWxvcG1lbnQtcHVycG9zZXMtb25seS1tdXN0LWJlLWF0LWxlYXN0LTI1Ni1iaXRzLWxvbmc=
+      APP_ADMIN_USERNAME: admin
+      APP_ADMIN_PASSWORD: admin
+    ports:
+      - "8080:8080"
+    volumes:
+      - upload_buffer:/app/upload_buffer
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 40s
+    networks:
+      - homevault-network
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+    driver: local
+  upload_buffer:
+    driver: local
+
+networks:
+  homevault-network:
+    driver: bridge

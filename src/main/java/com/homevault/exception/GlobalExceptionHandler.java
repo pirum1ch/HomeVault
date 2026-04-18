@@ -1,0 +1,61 @@
+package com.homevault.exception;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+import java.time.Instant;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    @ExceptionHandler(InsufficientStorageException.class)
+    public ResponseEntity<ErrorResponse> handleInsufficientStorage(InsufficientStorageException ex) {
+        log.error("Insufficient storage: {}", ex.getMessage());
+        ErrorResponse error = new ErrorResponse(
+                Instant.now(),
+                HttpStatus.INSUFFICIENT_STORAGE.value(),
+                "Insufficient Storage",
+                ex.getMessage(),
+                "storage");
+        return ResponseEntity.status(HttpStatus.INSUFFICIENT_STORAGE).body(error);
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<Map<String, Object>> handleValidation(MethodArgumentNotValidException ex) {
+        Map<String, String> fieldErrors = ex.getBindingResult().getFieldErrors().stream()
+                .collect(Collectors.toMap(
+                        fe -> fe.getField(),
+                        fe -> fe.getDefaultMessage() != null ? fe.getDefaultMessage() : "Invalid value",
+                        (a, b) -> a
+                ));
+        return ResponseEntity.badRequest().body(Map.of(
+                "status", 400,
+                "error", "Validation failed",
+                "fields", fieldErrors
+        ));
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ErrorResponse> handleGeneral(Exception ex) {
+        log.error("Unexpected error", ex);
+        ErrorResponse error = new ErrorResponse(
+                Instant.now(),
+                HttpStatus.INTERNAL_SERVER_ERROR.value(),
+                "Internal Server Error",
+                "An unexpected error occurred",
+                "server");
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(error);
+    }
+
+    record ErrorResponse(Instant timestamp, int status, String error, String message, String type) {
+    }
+}

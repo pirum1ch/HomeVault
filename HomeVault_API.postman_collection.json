@@ -1,0 +1,901 @@
+{
+  "info": {
+    "name": "HomeVault API",
+    "description": "Complete API collection for HomeVault - Self-hosted NAS file storage.\n\n**Roles:**\n- `ADMIN` — full access: manage users, view/delete any file\n- `USER` — upload files, view/delete own files, update own profile\n\n**Quick start:**\n1. Run _Login as Admin_ → token saved automatically\n2. Create a user via _Create User_\n3. Run _Login as User_ → userToken saved automatically\n4. Upload and manage files",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string",
+      "description": "Admin JWT token — set automatically by Login as Admin"
+    },
+    {
+      "key": "userToken",
+      "value": "",
+      "type": "string",
+      "description": "Regular user JWT token — set automatically by Login as User"
+    },
+    {
+      "key": "fileId",
+      "value": "",
+      "type": "string",
+      "description": "Last uploaded file ID — set automatically by Upload File"
+    },
+    {
+      "key": "userId",
+      "value": "",
+      "type": "string",
+      "description": "Last created user ID — set automatically by Create User"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Health",
+      "item": [
+        {
+          "name": "Application Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["health"]
+            },
+            "description": "Check application health. Public — no auth required."
+          }
+        },
+        {
+          "name": "NAS Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health/nas",
+              "host": ["{{baseUrl}}"],
+              "path": ["health", "nas"]
+            },
+            "description": "Check NAS availability. Returns DOWN when NAS is unreachable or in local dev mode."
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Authentication",
+      "item": [
+        {
+          "name": "Login as Admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.token) {",
+                  "    pm.collectionVariables.set('token', jsonData.token);",
+                  "    console.log('Admin token saved. Role:', jsonData.role, '| Username:', jsonData.username);",
+                  "    // Role-based redirect hint:",
+                  "    if (jsonData.role === 'ADMIN') {",
+                  "        console.log('Redirect → /admin/users');",
+                  "    } else {",
+                  "        console.log('Redirect → /files');",
+                  "    }",
+                  "} else {",
+                  "    console.error('Login failed:', JSON.stringify(jsonData));",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"username\": \"admin\",\n    \"password\": \"admin\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "login"]
+            },
+            "description": "Login with admin credentials. JWT token is saved to `{{token}}` automatically.\n\nDefault credentials: `admin` / `admin` (change via `APP_ADMIN_USERNAME` / `APP_ADMIN_PASSWORD` env vars).\n\n**Response:**\n```json\n{\n  \"token\": \"eyJ...\",\n  \"username\": \"admin\",\n  \"role\": \"ADMIN\"\n}\n```\n\nФронт использует `role` для редиректа: `ADMIN → /admin/users`, `USER → /files`."
+          }
+        },
+        {
+          "name": "Login as User",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.token) {",
+                  "    pm.collectionVariables.set('userToken', jsonData.token);",
+                  "    console.log('User token saved. Role:', jsonData.role, '| Username:', jsonData.username);",
+                  "    if (jsonData.role === 'ADMIN') {",
+                  "        console.log('Redirect → /admin/users');",
+                  "    } else {",
+                  "        console.log('Redirect → /files');",
+                  "    }",
+                  "} else {",
+                  "    console.error('Login failed:', JSON.stringify(jsonData));",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"username\": \"john\",\n    \"password\": \"secret123\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "login"]
+            },
+            "description": "Login with regular user credentials. JWT token is saved to `{{userToken}}` automatically.\n\nCreate a user first via _3. User Management → Create User_.\n\n**Response:**\n```json\n{\n  \"token\": \"eyJ...\",\n  \"username\": \"john\",\n  \"role\": \"USER\"\n}\n```"
+          }
+        },
+        {
+          "name": "Login — Invalid Credentials",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"username\": \"admin\",\n    \"password\": \"wrongpassword\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "login"]
+            },
+            "description": "Expected response: `401 Unauthorized`"
+          }
+        },
+        {
+          "name": "Login — Empty Body",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "login"]
+            },
+            "description": "Expected response: `400 Bad Request` with validation errors."
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. User Management (Admin only)",
+      "item": [
+        {
+          "name": "List All Users",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "users"]
+            },
+            "description": "Returns all users in the system. **ADMIN only.**"
+          }
+        },
+        {
+          "name": "Get User by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users/{{userId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "users", "{{userId}}"]
+            },
+            "description": "Get a specific user by ID. Uses `{{userId}}` variable (saved by Create User).\n\n**ADMIN only.**"
+          }
+        },
+        {
+          "name": "Get User Stats",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users/{{userId}}/stats",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "users", "{{userId}}", "stats"]
+            },
+            "description": "Returns file statistics for a specific user. Used in the admin panel.\n\n**ADMIN only.**\n\n**Response:**\n```json\n{\n  \"fileCount\": 42,\n  \"totalSizeBytes\": 1073741824,\n  \"lastActivity\": \"2026-04-18T10:00:00\"\n}\n```\n\n`lastActivity` is `null` if the user has no files."
+          }
+        },
+        {
+          "name": "Create User (role: USER)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.id) {",
+                  "    pm.collectionVariables.set('userId', jsonData.id);",
+                  "    console.log('User ID saved: ' + jsonData.id);",
+                  "} else {",
+                  "    console.error('Create user failed:', JSON.stringify(jsonData));",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"John Doe\",\n    \"username\": \"john\",\n    \"password\": \"secret123\",\n    \"role\": \"USER\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "users"]
+            },
+            "description": "Create a new USER. User ID is saved to `{{userId}}` automatically.\n\n**ADMIN only.**\n\nFields:\n- `name` — display name (required)\n- `username` — login (required, unique, min 3 chars)\n- `password` — min 6 chars\n- `role` — `ADMIN` or `USER`"
+          }
+        },
+        {
+          "name": "Create User (role: ADMIN)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.id) {",
+                  "    pm.collectionVariables.set('userId', jsonData.id);",
+                  "    console.log('Admin user ID saved: ' + jsonData.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"Alice Admin\",\n    \"username\": \"alice\",\n    \"password\": \"adminpass123\",\n    \"role\": \"ADMIN\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "users"]
+            },
+            "description": "Create a second admin user. **ADMIN only.**"
+          }
+        },
+        {
+          "name": "Create User — Duplicate Username",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"Another John\",\n    \"username\": \"john\",\n    \"password\": \"secret123\",\n    \"role\": \"USER\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "users"]
+            },
+            "description": "Expected response: `400 Bad Request` — username already exists."
+          }
+        },
+        {
+          "name": "Delete User",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users/{{userId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "users", "{{userId}}"]
+            },
+            "description": "Delete a user by ID. Returns `204 No Content`.\n\n**ADMIN only.** Cannot delete your own account."
+          }
+        },
+        {
+          "name": "Delete User — Self (should fail)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "// Decode token to get admin's own ID",
+                  "var token = pm.collectionVariables.get('token');",
+                  "if (token) {",
+                  "    var payload = JSON.parse(atob(token.split('.')[1]));",
+                  "    console.log('Attempting to delete self. Username in token:', payload.sub);",
+                  "    console.log('This should return 400 Bad Request.');",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users/{{userId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "users", "{{userId}}"]
+            },
+            "description": "Expected response: `400 Bad Request` — cannot delete your own account.\n\nSet `{{userId}}` to the current admin's own ID to test this case."
+          }
+        },
+        {
+          "name": "List Users — No Auth (should fail)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "users"]
+            },
+            "description": "Expected response: `401 Unauthorized`."
+          }
+        },
+        {
+          "name": "List Users — As USER (should fail)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{userToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "users"]
+            },
+            "description": "Expected response: `403 Forbidden` — endpoint requires ADMIN role."
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Profile (own user)",
+      "item": [
+        {
+          "name": "Get My Profile (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/profile",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profile"]
+            },
+            "description": "Returns the profile of the currently authenticated user."
+          }
+        },
+        {
+          "name": "Get My Profile (User)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{userToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/profile",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profile"]
+            },
+            "description": "Returns the profile of the regular user. Requires `{{userToken}}`."
+          }
+        },
+        {
+          "name": "Update Profile — Change Name",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{userToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"John Updated\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/profile",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profile"]
+            },
+            "description": "Update display name. Only the fields provided are changed. All fields are optional."
+          }
+        },
+        {
+          "name": "Update Profile — Change Password",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{userToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"password\": \"newpassword456\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/profile",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profile"]
+            },
+            "description": "Change own password. Min 6 characters."
+          }
+        },
+        {
+          "name": "Update Profile — Name and Password",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{userToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"John Doe v2\",\n    \"password\": \"superSecret789\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/profile",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "profile"]
+            },
+            "description": "Update both name and password in one request."
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. File Operations",
+      "item": [
+        {
+          "name": "Upload File (as Admin)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "if (!pm.collectionVariables.get('token')) {",
+                  "    console.warn('No admin token. Run Login as Admin first.');",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData && jsonData.id) {",
+                  "    pm.collectionVariables.set('fileId', jsonData.id);",
+                  "    console.log('File ID saved: ' + jsonData.id);",
+                  "} else {",
+                  "    console.log('Upload response:', JSON.stringify(jsonData));",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": [],
+                  "description": "Select any file to upload"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/upload",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "upload"]
+            },
+            "description": "Upload a file as admin. Returns `202 Accepted`. File ID saved to `{{fileId}}`.\n\nAdmin can see this file in the full file list."
+          }
+        },
+        {
+          "name": "Upload File (as User)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "if (!pm.collectionVariables.get('userToken')) {",
+                  "    console.warn('No user token. Run Login as User first.');",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData && jsonData.id) {",
+                  "    pm.collectionVariables.set('fileId', jsonData.id);",
+                  "    console.log('File ID saved: ' + jsonData.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{userToken}}" }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/upload",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "upload"]
+            },
+            "description": "Upload a file as a regular USER. Returns `202 Accepted`.\n\nThe file will be visible only to this user and to ADMIN."
+          }
+        },
+        {
+          "name": "Upload File — No Auth (should fail)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/upload",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "upload"]
+            },
+            "description": "Expected response: `401 Unauthorized`."
+          }
+        },
+        {
+          "name": "List Files (as Admin — sees all)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/files?page=0&size=25",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "files"],
+              "query": [
+                { "key": "page", "value": "0", "description": "Page number (0-based)" },
+                { "key": "size", "value": "25", "description": "Items per page (max 100)" }
+              ]
+            },
+            "description": "Admin sees **all files** from all users, sorted by `createdAt` descending.\n\n**Paginated response:**\n```json\n{\n  \"content\": [...],\n  \"totalElements\": 150,\n  \"totalPages\": 6,\n  \"page\": 0,\n  \"size\": 25\n}\n```\n\n`size` accepts: 10, 25, 50, 100 (max 100)."
+          }
+        },
+        {
+          "name": "List Files (as Admin — page 2, size 10)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/files?page=1&size=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "files"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "size", "value": "10" }
+              ]
+            },
+            "description": "Second page with 10 items per page."
+          }
+        },
+        {
+          "name": "List Files (as User — sees own only)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{userToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/files?page=0&size=25",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "files"],
+              "query": [
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "25" }
+              ]
+            },
+            "description": "Regular USER sees **only their own files** with pagination."
+          }
+        },
+        {
+          "name": "Get File Details",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/files/{{fileId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "files", "{{fileId}}"]
+            },
+            "description": "Get metadata for a specific file. Uses `{{fileId}}` (saved by Upload).\n\nUSER gets `404` if the file belongs to another user."
+          }
+        },
+        {
+          "name": "Preview File (inline)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/files/{{fileId}}/preview",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "files", "{{fileId}}", "preview"]
+            },
+            "description": "Preview file content inline (default, no `download` param):\n- **Images** — full image with original MIME type, `Content-Disposition: inline`\n- **Text / JSON / XML / JS / Markdown** — first 64 KB as `text/plain`\n- **Other types** — returns MIME type string as JSON\n\nUSER gets `404` if the file belongs to another user."
+          }
+        },
+        {
+          "name": "Download File (?download=true)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/files/{{fileId}}/preview?download=true",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "files", "{{fileId}}", "preview"],
+              "query": [
+                { "key": "download", "value": "true", "description": "Force browser download instead of inline display" }
+              ]
+            },
+            "description": "Forces file download for **any file type** (PDF, archives, binaries, etc.).\n\nSets `Content-Disposition: attachment; filename=\"original.pdf\"` and `Content-Type: application/octet-stream`.\n\nUSER gets `404` if the file belongs to another user."
+          }
+        },
+        {
+          "name": "Delete File (as Admin)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/files/{{fileId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "files", "{{fileId}}"]
+            },
+            "description": "Admin can delete **any** file. Returns `204 No Content`."
+          }
+        },
+        {
+          "name": "Delete File (as User — own file)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{userToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/files/{{fileId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "files", "{{fileId}}"]
+            },
+            "description": "USER can delete their own files. Returns `204 No Content`.\n\nReturns `404` if the file belongs to another user."
+          }
+        },
+        {
+          "name": "Get File — Not Found",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/files/nonexistent-id-00000000",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "files", "nonexistent-id-00000000"]
+            },
+            "description": "Expected response: `404 Not Found`."
+          }
+        },
+        {
+          "name": "Get File — No Auth (should fail)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/files",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "files"]
+            },
+            "description": "Expected response: `401 Unauthorized`."
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. End-to-End Workflows",
+      "item": [
+        {
+          "name": "Admin: Full Workflow",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "console.log('Run these requests in order for the admin workflow:');",
+                  "console.log('1. Authentication → Login as Admin');",
+                  "console.log('2. File Operations → Upload File (as Admin)');",
+                  "console.log('3. File Operations → List Files (as Admin — sees all)');",
+                  "console.log('4. File Operations → Get File Details');",
+                  "console.log('5. File Operations → Preview File');",
+                  "console.log('6. File Operations → Delete File (as Admin)');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["health"]
+            },
+            "description": "Reference request — describes the admin workflow.\n\n**Steps:**\n1. `Login as Admin` → saves `{{token}}`\n2. `Upload File (as Admin)` → saves `{{fileId}}`\n3. `List Files (as Admin)` → see all files\n4. `Get File Details` → check metadata\n5. `Preview File` → view content\n6. `Delete File (as Admin)` → cleanup"
+          }
+        },
+        {
+          "name": "Admin: Create and Manage User",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "console.log('Run these requests in order:');",
+                  "console.log('1. Authentication → Login as Admin');",
+                  "console.log('2. User Management → Create User (role: USER)');",
+                  "console.log('3. User Management → List All Users');",
+                  "console.log('4. User Management → Get User by ID');",
+                  "console.log('5. User Management → Delete User (when done)');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["health"]
+            },
+            "description": "Reference request — describes the user management workflow.\n\n**Steps:**\n1. `Login as Admin` → saves `{{token}}`\n2. `Create User (role: USER)` → saves `{{userId}}`\n3. `List All Users` → verify user was created\n4. `Get User by ID` → check details\n5. `Delete User` → remove when done"
+          }
+        },
+        {
+          "name": "User: Register, Login, Upload, Profile",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "console.log('Full user lifecycle workflow:');",
+                  "console.log('1. Login as Admin → create user');",
+                  "console.log('2. User Management → Create User (role: USER)');",
+                  "console.log('3. Authentication → Login as User → saves userToken');",
+                  "console.log('4. File Operations → Upload File (as User)');",
+                  "console.log('5. File Operations → List Files (as User) → own files only');",
+                  "console.log('6. Profile → Get My Profile (User)');",
+                  "console.log('7. Profile → Update Profile — Change Name');",
+                  "console.log('8. File Operations → Delete File (as User)');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["health"]
+            },
+            "description": "Reference request — full regular user lifecycle.\n\n**Steps:**\n1. `Login as Admin`\n2. `Create User (role: USER)` → saves `{{userId}}`\n3. `Login as User` → saves `{{userToken}}`\n4. `Upload File (as User)` → saves `{{fileId}}`\n5. `List Files (as User)` → only own files shown\n6. `Get My Profile (User)`\n7. `Update Profile — Change Name`\n8. `Delete File (as User)` → cleanup"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+HELP.md
+target/
+!.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+### STS ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+
+### IntelliJ IDEA ###
+.idea
+*.iws
+*.iml
+*.ipr
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+build/
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+### VS Code ###
+.vscode/
+
+### Mac ###
+.DS_Store
+
+### Logs ###
+*.log
+Logs/
+
+### Upload buffer ###
+upload_buffer/
+
+### Environment ###
+.env
+*.env.local
+
+### Docker volumes ###
+postgres_data/
+
+### H2 database files ###
+data/
+*.mv.db
+*.trace.db
+
+### AI assistant / IDE config ###
+.qwen/
+.claude/
+deepseek_markdown_plan.md
+Home_vault_spec_deep.md
+build-test-deploy.cmd

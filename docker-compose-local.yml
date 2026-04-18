@@ -1,0 +1,41 @@
+version: '3.8'
+
+# Docker Compose for local testing with H2 (no PostgreSQL required)
+
+services:
+  # HomeVault Application with H2
+  homevault-local:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: homevault-local
+    environment:
+      SPRING_PROFILES_ACTIVE: local
+      BUFFER_DIR: /app/upload_buffer
+      JWT_SECRET: c2VjcmV0LWtleS1mb3ItZGV2ZWxvcG1lbnQtcHVycG9zZXMtb25seS1tdXN0LWJlLWF0LWxlYXN0LTI1Ni1iaXRzLWxvbmc=
+      APP_ADMIN_USERNAME: admin
+      APP_ADMIN_PASSWORD: admin
+    ports:
+      - "8080:8080"
+    volumes:
+      - upload_buffer:/app/upload_buffer
+      - h2_data:/app/data
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 40s
+    networks:
+      - homevault-network
+    restart: unless-stopped
+
+volumes:
+  upload_buffer:
+    driver: local
+  h2_data:
+    driver: local
+
+networks:
+  homevault-network:
+    driver: bridge

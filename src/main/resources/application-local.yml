@@ -1,0 +1,40 @@
+# Local development profile
+spring:
+  # H2 Database for local development
+  datasource:
+    url: jdbc:h2:file:./data/homevault
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+
+  # Enable H2 console for development
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+
+# Server - no HTTPS in local
+server:
+  port: 8080
+
+# NAS configuration - local defaults
+nas:
+  smb:
+    host: ${NAS_HOST:192.168.1.100}
+    share: ${NAS_SHARE:files}
+    username: ${NAS_USER:guest}
+    password: ${NAS_PASS:guest}
+  buffer-dir: ${BUFFER_DIR:./upload_buffer}
+
+# Logging - more verbose in local
+logging:
+  level:
+    root: INFO
+    com.homevault: DEBUG
+    org.hibernate.SQL: DEBUG
+    org.hibernate.type.descriptor.sql.BasicBinder: TRACE

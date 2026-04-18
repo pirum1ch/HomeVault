@@ -1,0 +1,46 @@
+# Internet/Production profile
+spring:
+  # PostgreSQL for production
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/nasdb
+    username: ${DB_USER}
+    password: ${DB_PASS}
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+
+  # Disable H2 console
+  h2:
+    console:
+      enabled: false
+
+# Server - HTTPS in production
+server:
+  port: 8443
+  ssl:
+    enabled: true
+    key-store: ${SSL_KEY_STORE:classpath:keystore.p12}
+    key-store-password: ${SSL_KEY_STORE_PASSWORD}
+    key-store-type: PKCS12
+    key-alias: homevault
+
+# NAS configuration - production
+nas:
+  smb:
+    host: ${NAS_HOST}
+    share: ${NAS_SHARE}
+    username: ${NAS_USER}
+    password: ${NAS_PASS}
+  buffer-dir: ${BUFFER_DIR:/var/nas-buffer}
+
+# Logging - production level (file output configured in logback-spring.xml)
+logging:
+  level:
+    root: WARN
+    com.homevault: INFO
