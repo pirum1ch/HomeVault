@@ -100,7 +100,7 @@ All endpoints except login and health require `Authorization: Bearer <token>`.
 }
 ```
 
-`lastActivity` — время последней загрузки файла; `null` если файлов нет.
+`lastActivity` — timestamp of the user's last upload; `null` if no files exist.
 
 **Create user — request:**
 ```json
@@ -211,9 +211,9 @@ Results are sorted by `createdAt` descending (newest first).
 
 | Parameter | Default | Description |
 |-----------|---------|-------------|
-| `download` | `false` | `true` → `Content-Disposition: attachment` (скачать файл) |
+| `download` | `false` | `true` → `Content-Disposition: attachment` (force download) |
 
-Без `download=true` поведение inline: изображения возвращаются с оригинальным MIME-типом, текстовые файлы — первые 64 KB как `text/plain`.
+Without `download=true`, the response is inline: images are returned with their original MIME type; text files return the first 64 KB as `text/plain`.
 
 ---
 
@@ -233,7 +233,9 @@ Results are sorted by `createdAt` descending (newest first).
 | Profile | Database | HTTPS | Use case |
 |---------|----------|-------|----------|
 | `local` | H2 in-memory | No | Local development |
-| `internet` | PostgreSQL 15 | Yes (8443) | Production |
+| `internet` | PostgreSQL 15 | Yes (8443) | Production (bare-metal / reverse-proxy) |
+
+> When running via `docker-compose`, SSL is disabled by the `SERVER_SSL_ENABLED=false` override and the app listens on port 8080. Use a reverse-proxy (nginx, Traefik) in front for TLS termination.
 
 ### Key Configuration Properties
 
@@ -348,9 +350,29 @@ docker-compose -f docker-compose-local.yml up -d
 
 ### Docker (production)
 
+Configure the required environment variables before starting. The easiest way is a `.env` file in the project root:
+
+```env
+NAS_HOST=192.168.1.100
+NAS_SHARE=files
+NAS_USER=youruser
+NAS_PASS=yourpassword
+DB_HOST=postgres
+DB_PORT=5432
+DB_USER=homevault
+DB_PASS=homevault_secret
+JWT_SECRET=<base64-encoded-256-bit-key>
+APP_ADMIN_USERNAME=admin
+APP_ADMIN_PASSWORD=changeme
+```
+
+Then start the stack:
+
 ```bash
 docker-compose up -d
 ```
+
+The API is available at `http://localhost:8080`. SSL is disabled in this mode — terminate TLS at your reverse proxy.
 
 ### Minimal Dockerfile
 
