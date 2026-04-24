@@ -25,10 +25,10 @@ server:
 # NAS configuration - local defaults
 nas:
   smb:
-    host: ${NAS_HOST:192.168.1.100}
+    host: ${NAS_HOST:\\192.168.1.1\smb}
     share: ${NAS_SHARE:files}
-    username: ${NAS_USER:guest}
-    password: ${NAS_PASS:guest}
+    username: ${NAS_USER:admin}
+    password: ${NAS_PASS:@2@_Pda_2016}
   buffer-dir: ${BUFFER_DIR:./upload_buffer}
 
 # Logging - more verbose in local
