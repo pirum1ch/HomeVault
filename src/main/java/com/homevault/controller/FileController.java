@@ -180,7 +180,8 @@ public class FileController {
                 entity.getMimeType(),
                 entity.getStatus().toString(),
                 entity.getCreatedAt(),
-                entity.getNasPath()
+                entity.getNasPath(),
+                entity.getDirectory()
         );
     }
 }

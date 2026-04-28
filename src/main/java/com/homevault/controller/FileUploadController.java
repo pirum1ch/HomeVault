@@ -30,6 +30,7 @@ public class FileUploadController {
 
     @PostMapping("/upload")
     public ResponseEntity<?> uploadFile(@RequestParam("file") MultipartFile file,
+                                        @RequestParam(value = "directory", required = false) String directory,
                                         Authentication authentication) {
         if (file.isEmpty()) {
             return ResponseEntity.badRequest().body("File is empty");
@@ -42,10 +43,10 @@ public class FileUploadController {
             }
 
             String ownerUsername = authentication.getName();
-            log.info("Received file upload from {}: {} (size: {} bytes, type: {})",
-                    ownerUsername, file.getOriginalFilename(), file.getSize(), mimeType);
+            log.info("Received file upload from {}: {} (dir: {}, size: {} bytes, type: {})",
+                    ownerUsername, file.getOriginalFilename(), directory, file.getSize(), mimeType);
 
-            FileMetadataEntity metadata = bufferStorageService.storeInBufferProper(file, mimeType, ownerUsername);
+            FileMetadataEntity metadata = bufferStorageService.storeInBufferProper(file, mimeType, ownerUsername, directory);
             asyncTransferService.processPendingFile(metadata);
 
             URI location = URI.create("/api/files/" + metadata.getId());

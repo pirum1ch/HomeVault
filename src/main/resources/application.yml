@@ -41,6 +41,10 @@ spring:
       enabled: true
       path: /h2-console
 
+  # Flyway disabled by default; enabled only in internet profile (local uses ddl-auto: update)
+  flyway:
+    enabled: false
+
 # Server configuration
 server:
   port: 8080
@@ -49,10 +53,12 @@ server:
     include-binding-errors: always
 
 # NAS configuration
+# smb.* values are optional seeding: on first startup with an empty DB they create the
+# initial NAS connection record. Leave blank to configure connections via the API instead.
 nas:
   smb:
-    host: ${NAS_HOST:192.168.1.100}
-    share: ${NAS_SHARE:files}
+    host: ${NAS_HOST:}
+    share: ${NAS_SHARE:}
     username: ${NAS_USER:}
     password: ${NAS_PASS:}
     path: ${NAS_PATH:/}

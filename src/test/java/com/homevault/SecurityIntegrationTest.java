@@ -81,4 +81,24 @@ class SecurityIntegrationTest {
                         .header("Authorization", "Bearer invalid-token"))
                 .andExpect(status().isUnauthorized());
     }
+
+    @Test
+    void nasConnectionsEndpoint_ShouldRequireAuth() throws Exception {
+        mockMvc.perform(get("/api/nas/connections"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void nasConnectionsEndpoint_WithAdminToken_ShouldSucceed() throws Exception {
+        String token = jwtUtil.generateToken("admin");
+        mockMvc.perform(get("/api/nas/connections")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void nasBrowseEndpoint_ShouldRequireAuth() throws Exception {
+        mockMvc.perform(get("/api/nas/browse"))
+                .andExpect(status().isUnauthorized());
+    }
 }

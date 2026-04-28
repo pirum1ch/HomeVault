@@ -44,10 +44,14 @@ public class BufferStorageService {
     }
 
     public FileMetadataEntity storeInBufferProper(MultipartFile file, String mimeType) throws IOException {
-        return storeInBufferProper(file, mimeType, null);
+        return storeInBufferProper(file, mimeType, null, null);
     }
 
     public FileMetadataEntity storeInBufferProper(MultipartFile file, String mimeType, String ownerUsername) throws IOException {
+        return storeInBufferProper(file, mimeType, ownerUsername, null);
+    }
+
+    public FileMetadataEntity storeInBufferProper(MultipartFile file, String mimeType, String ownerUsername, String directory) throws IOException {
         String originalName = file.getOriginalFilename();
         String fileId = java.util.UUID.randomUUID().toString();
 
@@ -81,11 +85,12 @@ public class BufferStorageService {
         entity.setChecksumSha256(checksum);
         entity.setRetryCount(0);
         entity.setOwnerUsername(ownerUsername);
+        entity.setDirectory(directory);
 
         // Save to repository
         entity = repository.save(entity);
-        log.info("File metadata saved to DB: {} (owner: {}, status: PENDING, checksum: {})",
-                entity.getId(), ownerUsername, checksum);
+        log.info("File metadata saved to DB: {} (owner: {}, dir: {}, status: PENDING, checksum: {})",
+                entity.getId(), ownerUsername, directory, checksum);
 
         return entity;
     }

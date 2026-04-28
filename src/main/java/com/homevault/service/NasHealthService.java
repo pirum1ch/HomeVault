@@ -13,17 +13,16 @@ public class NasHealthService {
     private static final Logger log = LoggerFactory.getLogger(NasHealthService.class);
     private static final Duration CACHE_TTL = Duration.ofSeconds(30);
 
-    private final NasStorageService nasStorageService;
-    
+    private final NasConnectionManager nasConnectionManager;
+
     private Boolean cachedStatus = null;
     private Instant lastCheckTime = null;
 
-    public NasHealthService(NasStorageService nasStorageService) {
-        this.nasStorageService = nasStorageService;
+    public NasHealthService(NasConnectionManager nasConnectionManager) {
+        this.nasConnectionManager = nasConnectionManager;
     }
 
     public boolean isNasAvailable() {
-        // Return cached status if still valid
         if (cachedStatus != null && lastCheckTime != null) {
             Duration elapsed = Duration.between(lastCheckTime, Instant.now());
             if (elapsed.compareTo(CACHE_TTL) < 0) {
@@ -32,8 +31,8 @@ public class NasHealthService {
             }
         }
 
-        // Check NAS status
-        boolean status = nasStorageService.isNasReachable();
+        NasStorageProvider provider = nasConnectionManager.getActiveProvider();
+        boolean status = provider != null && provider.isNasReachable();
         cachedStatus = status;
         lastCheckTime = Instant.now();
 

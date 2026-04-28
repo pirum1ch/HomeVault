@@ -9,6 +9,7 @@ public record FileListResponse(
         String mimeType,
         String status,
         LocalDateTime createdAt,
-        String nasPath
+        String nasPath,
+        String directory
 ) {
 }

@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 
 @Component
-@Order(2)
+@Order(3)
 public class StartupRecoveryService implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(StartupRecoveryService.class);

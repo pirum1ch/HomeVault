@@ -40,6 +40,9 @@ public class FileMetadataEntity {
     @Column(length = 100)
     private String ownerUsername;
 
+    @Column(length = 1024)
+    private String directory;
+
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -156,5 +159,13 @@ public class FileMetadataEntity {
 
     public void setOwnerUsername(String ownerUsername) {
         this.ownerUsername = ownerUsername;
+    }
+
+    public String getDirectory() {
+        return directory;
+    }
+
+    public void setDirectory(String directory) {
+        this.directory = directory;
     }
 }
