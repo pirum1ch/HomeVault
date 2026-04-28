@@ -1,0 +1,25 @@
+# Test-only override for the local profile.
+# Forces in-memory H2 so each test run starts with a clean schema (no ALTER TABLE issues).
+# Disables NAS seeding so tests don't depend on external network connectivity.
+spring:
+  datasource:
+    url: jdbc:h2:mem:homevault_test;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+
+  jpa:
+    show-sql: false
+
+nas:
+  smb:
+    host: ""
+    share: ""
+    username: ""
+    password: ""
+    path: /
+  webdav:
+    url: ""
+    username: ""
+    password: ""
+    path: /

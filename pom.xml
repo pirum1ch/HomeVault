@@ -101,6 +101,13 @@
             <artifactId>flyway-core</artifactId>
         </dependency>
 
+        <!-- Sardine WebDAV client (connects to remote WebDAV NAS) -->
+        <dependency>
+            <groupId>com.github.lookfirst</groupId>
+            <artifactId>sardine</artifactId>
+            <version>5.12</version>
+        </dependency>
+
         <!-- Spring Boot Test -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

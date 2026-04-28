@@ -53,8 +53,8 @@ server:
     include-binding-errors: always
 
 # NAS configuration
-# smb.* values are optional seeding: on first startup with an empty DB they create the
-# initial NAS connection record. Leave blank to configure connections via the API instead.
+# smb.* and webdav.* values are optional seeding: on first startup with an empty DB they
+# create the initial NAS connection record. Leave blank to configure connections via the API.
 nas:
   smb:
     host: ${NAS_HOST:}
@@ -62,6 +62,11 @@ nas:
     username: ${NAS_USER:}
     password: ${NAS_PASS:}
     path: ${NAS_PATH:/}
+  webdav:
+    url: ${WEBDAV_URL:}
+    username: ${WEBDAV_USER:}
+    password: ${WEBDAV_PASS:}
+    path: ${WEBDAV_PATH:/}
   buffer-dir: ${BUFFER_DIR:./upload_buffer}
   retry:
     initial-delay-ms: 30000

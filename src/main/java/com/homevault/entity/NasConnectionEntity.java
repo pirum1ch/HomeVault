@@ -18,7 +18,7 @@ public class NasConnectionEntity {
     @Column(nullable = false, length = 255)
     private String host;
 
-    @Column(nullable = false, length = 255)
+    @Column(length = 255)
     private String share;
 
     @Column(length = 100)
@@ -34,6 +34,13 @@ public class NasConnectionEntity {
 
     @Column(nullable = false)
     private boolean active;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10)
+    private ConnectionType type = ConnectionType.SMB;
+
+    @Column
+    private Integer port;
 
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
@@ -115,6 +122,22 @@ public class NasConnectionEntity {
 
     public void setActive(boolean active) {
         this.active = active;
+    }
+
+    public ConnectionType getType() {
+        return type;
+    }
+
+    public void setType(ConnectionType type) {
+        this.type = type;
+    }
+
+    public Integer getPort() {
+        return port;
+    }
+
+    public void setPort(Integer port) {
+        this.port = port;
     }
 
     public LocalDateTime getCreatedAt() {

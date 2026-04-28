@@ -82,7 +82,7 @@ class NasConnectionControllerIntegrationTest {
     @Test
     void createConnection_ValidPayload_Returns201() throws Exception {
         NasConnectionCreateRequest request = new NasConnectionCreateRequest(
-                "Test NAS", "192.168.1.1", "files", "user", "pass", "/data");
+                "Test NAS", "192.168.1.1", "files", "user", "pass", "/data", null, null);
 
         mockMvc.perform(post("/api/nas/connections")
                         .header("Authorization", "Bearer " + adminToken)
@@ -99,7 +99,7 @@ class NasConnectionControllerIntegrationTest {
     @Test
     void createConnection_DuplicateName_Returns400() throws Exception {
         NasConnectionCreateRequest request = new NasConnectionCreateRequest(
-                "Duplicate", "192.168.1.1", "files", "user", "pass", "/");
+                "Duplicate", "192.168.1.1", "files", "user", "pass", "/", null, null);
 
         mockMvc.perform(post("/api/nas/connections")
                         .header("Authorization", "Bearer " + adminToken)
@@ -130,7 +130,7 @@ class NasConnectionControllerIntegrationTest {
     @Test
     void updateConnection_ChangeName_Returns200() throws Exception {
         NasConnectionCreateRequest create = new NasConnectionCreateRequest(
-                "Original", "192.168.1.1", "files", null, null, "/");
+                "Original", "192.168.1.1", "files", null, null, "/", null, null);
 
         String createResult = mockMvc.perform(post("/api/nas/connections")
                         .header("Authorization", "Bearer " + adminToken)
@@ -142,7 +142,7 @@ class NasConnectionControllerIntegrationTest {
         String id = objectMapper.readTree(createResult).get("id").asText();
 
         NasConnectionUpdateRequest update = new NasConnectionUpdateRequest(
-                "Renamed", null, null, null, null, null);
+                "Renamed", null, null, null, null, null, null, null);
 
         mockMvc.perform(put("/api/nas/connections/" + id)
                         .header("Authorization", "Bearer " + adminToken)
@@ -155,7 +155,7 @@ class NasConnectionControllerIntegrationTest {
     @Test
     void deleteConnection_Returns204() throws Exception {
         NasConnectionCreateRequest create = new NasConnectionCreateRequest(
-                "ToDelete", "192.168.1.1", "files", null, null, "/");
+                "ToDelete", "192.168.1.1", "files", null, null, "/", null, null);
 
         String createResult = mockMvc.perform(post("/api/nas/connections")
                         .header("Authorization", "Bearer " + adminToken)
@@ -177,9 +177,9 @@ class NasConnectionControllerIntegrationTest {
     @Test
     void activateConnection_SetsActiveTrue() throws Exception {
         NasConnectionCreateRequest first = new NasConnectionCreateRequest(
-                "First", "192.168.1.1", "share1", null, null, "/");
+                "First", "192.168.1.1", "share1", null, null, "/", null, null);
         NasConnectionCreateRequest second = new NasConnectionCreateRequest(
-                "Second", "192.168.1.2", "share2", null, null, "/");
+                "Second", "192.168.1.2", "share2", null, null, "/", null, null);
 
         String r1 = mockMvc.perform(post("/api/nas/connections")
                         .header("Authorization", "Bearer " + adminToken)
@@ -215,7 +215,7 @@ class NasConnectionControllerIntegrationTest {
     @Test
     void testConnection_UsesPOST() throws Exception {
         NasConnectionCreateRequest create = new NasConnectionCreateRequest(
-                "Test", "192.168.1.1", "files", "user", "pass", "/");
+                "Test", "192.168.1.1", "files", "user", "pass", "/", null, null);
 
         String result = mockMvc.perform(post("/api/nas/connections")
                         .header("Authorization", "Bearer " + adminToken)

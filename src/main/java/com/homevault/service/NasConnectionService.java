@@ -2,6 +2,7 @@ package com.homevault.service;
 
 import com.homevault.dto.NasConnectionCreateRequest;
 import com.homevault.dto.NasConnectionUpdateRequest;
+import com.homevault.entity.ConnectionType;
 import com.homevault.entity.NasConnectionEntity;
 import com.homevault.repository.NasConnectionRepository;
 import org.slf4j.Logger;
@@ -47,6 +48,10 @@ public class NasConnectionService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "NAS connection with name '" + request.name() + "' already exists");
         }
+        ConnectionType type = request.type() != null ? request.type() : ConnectionType.SMB;
+        if (type == ConnectionType.SMB && (request.share() == null || request.share().isBlank())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "share is required for SMB connections");
+        }
         NasConnectionEntity entity = new NasConnectionEntity();
         entity.setName(request.name());
         entity.setHost(request.host());
@@ -54,6 +59,8 @@ public class NasConnectionService {
         entity.setUsername(request.username());
         entity.setPassword(request.password());
         entity.setPath(request.path() != null && !request.path().isBlank() ? request.path() : "/");
+        entity.setType(type);
+        entity.setPort(request.port());
         entity.setActive(false);
         return repository.save(entity);
     }
@@ -74,6 +81,8 @@ public class NasConnectionService {
         if (request.username() != null) entity.setUsername(request.username());
         if (request.password() != null && !request.password().isBlank()) entity.setPassword(request.password());
         if (request.path() != null && !request.path().isBlank()) entity.setPath(request.path());
+        if (request.type() != null) entity.setType(request.type());
+        if (request.port() != null) entity.setPort(request.port());
 
         NasConnectionEntity saved = repository.save(entity);
         if (wasActive) manager.reload();

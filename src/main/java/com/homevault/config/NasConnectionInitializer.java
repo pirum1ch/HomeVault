@@ -1,6 +1,7 @@
 package com.homevault.config;
 
 import com.homevault.dto.NasConnectionCreateRequest;
+import com.homevault.entity.ConnectionType;
 import com.homevault.entity.NasConnectionEntity;
 import com.homevault.repository.NasConnectionRepository;
 import com.homevault.service.NasConnectionManager;
@@ -20,19 +21,31 @@ public class NasConnectionInitializer implements ApplicationRunner {
     private static final Logger log = LoggerFactory.getLogger(NasConnectionInitializer.class);
 
     @Value("${nas.smb.host:}")
-    private String host;
+    private String smbHost;
 
     @Value("${nas.smb.share:}")
-    private String share;
+    private String smbShare;
 
     @Value("${nas.smb.username:}")
-    private String username;
+    private String smbUsername;
 
     @Value("${nas.smb.password:}")
-    private String password;
+    private String smbPassword;
 
     @Value("${nas.smb.path:/}")
-    private String path;
+    private String smbPath;
+
+    @Value("${nas.webdav.url:}")
+    private String webdavUrl;
+
+    @Value("${nas.webdav.username:}")
+    private String webdavUsername;
+
+    @Value("${nas.webdav.password:}")
+    private String webdavPassword;
+
+    @Value("${nas.webdav.path:/}")
+    private String webdavPath;
 
     private final NasConnectionRepository repository;
     private final NasConnectionService service;
@@ -54,17 +67,38 @@ public class NasConnectionInitializer implements ApplicationRunner {
             return;
         }
 
-        if (host == null || host.isBlank()) {
-            log.info("NAS_HOST not configured, skipping NAS connection seed");
+        String firstId = null;
+
+        if (webdavUrl != null && !webdavUrl.isBlank()) {
+            log.info("Seeding initial WebDAV connection: {}", webdavUrl);
+            NasConnectionCreateRequest request = new NasConnectionCreateRequest(
+                    "Default WebDAV", webdavUrl, null,
+                    webdavUsername, webdavPassword, webdavPath,
+                    ConnectionType.WEBDAV, null
+            );
+            NasConnectionEntity created = service.create(request);
+            firstId = created.getId();
+            log.info("WebDAV connection seeded [id={}]", firstId);
+        }
+
+        if (smbHost != null && !smbHost.isBlank()) {
+            log.info("Seeding initial SMB connection: {}", smbHost);
+            NasConnectionCreateRequest request = new NasConnectionCreateRequest(
+                    "Default SMB", smbHost, smbShare,
+                    smbUsername, smbPassword, smbPath,
+                    ConnectionType.SMB, null
+            );
+            NasConnectionEntity created = service.create(request);
+            if (firstId == null) firstId = created.getId();
+            log.info("SMB connection seeded [id={}]", created.getId());
+        }
+
+        if (firstId == null) {
+            log.info("No NAS/WebDAV seed config found, skipping connection initialization");
             return;
         }
 
-        log.info("Seeding initial NAS connection from environment: {}", host);
-        NasConnectionCreateRequest request = new NasConnectionCreateRequest(
-                "Default", host, share, username, password, path
-        );
-        NasConnectionEntity created = service.create(request);
-        service.activate(created.getId());
-        log.info("Initial NAS connection seeded and activated [id={}]", created.getId());
+        service.activate(firstId);
+        log.info("Initial NAS connection activated [id={}]", firstId);
     }
 }
