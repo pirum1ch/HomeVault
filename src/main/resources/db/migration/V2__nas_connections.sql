@@ -1,6 +1,6 @@
 -- V2: NAS connection management — supports multiple named SMB connections with one active at a time
 
-CREATE TABLE nas_connections (
+CREATE TABLE IF NOT EXISTS nas_connections (
     id          VARCHAR(36)   NOT NULL PRIMARY KEY,
     name        VARCHAR(100)  NOT NULL UNIQUE,
     host        VARCHAR(255)  NOT NULL,
