@@ -4,6 +4,8 @@ import com.homevault.dto.FileListResponse;
 import com.homevault.dto.PagedResponse;
 import com.homevault.entity.FileMetadataEntity;
 import com.homevault.repository.FileMetadataRepository;
+import com.homevault.service.NasConnectionManager;
+import com.homevault.service.NasStorageProvider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
@@ -32,9 +34,11 @@ public class FileController {
     private static final int MAX_PAGE_SIZE = 100;
 
     private final FileMetadataRepository repository;
+    private final NasConnectionManager nasConnectionManager;
 
-    public FileController(FileMetadataRepository repository) {
+    public FileController(FileMetadataRepository repository, NasConnectionManager nasConnectionManager) {
         this.repository = repository;
+        this.nasConnectionManager = nasConnectionManager;
     }
 
     @GetMapping
@@ -76,7 +80,13 @@ public class FileController {
         var entity = entityOpt.get();
         try {
             if (entity.getNasPath() != null && !entity.getNasPath().isEmpty()) {
-                log.info("File marked for NAS deletion: {}", entity.getNasPath());
+                NasStorageProvider provider = nasConnectionManager.getActiveProvider();
+                if (provider != null) {
+                    provider.deleteFromNas(entity.getNasPath());
+                    log.info("File deleted from NAS: {}", entity.getNasPath());
+                } else {
+                    log.warn("No active NAS provider — skipping NAS deletion for: {}", entity.getNasPath());
+                }
             }
 
             Path bufferPath = Paths.get(entity.getBufferPath());
