@@ -45,8 +45,7 @@ public class RetryScheduler {
 
         List<FileStatus> retryStatuses = List.of(
                 FileStatus.RETRYING,
-                FileStatus.NAS_UNAVAILABLE,
-                FileStatus.PENDING
+                FileStatus.NAS_UNAVAILABLE
         );
 
         List<FileMetadataEntity> filesToRetry = repository.findByStatusIn(retryStatuses);

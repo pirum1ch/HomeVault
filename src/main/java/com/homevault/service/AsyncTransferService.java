@@ -29,6 +29,12 @@ public class AsyncTransferService {
         String fileId = metadata.getId();
         log.info("Starting async transfer for file: {}", fileId);
 
+        FileMetadataEntity fresh = fileMetadataRepository.findById(fileId).orElse(null);
+        if (fresh == null || fresh.getStatus() == FileStatus.STORED_ON_NAS) {
+            log.info("Skipping transfer for {}: already stored or removed", fileId);
+            return;
+        }
+
         NasStorageProvider provider = nasConnectionManager.getActiveProvider();
         if (provider == null) {
             log.warn("No active NAS connection — marking file {} as NAS_UNAVAILABLE", fileId);

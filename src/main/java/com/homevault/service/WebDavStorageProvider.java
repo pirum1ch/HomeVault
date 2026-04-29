@@ -99,6 +99,18 @@ public class WebDavStorageProvider implements NasStorageProvider {
             sardine.put(url, bufferPath.toFile(), contentType);
         } catch (IOException e) {
             log.error("WebDAV upload failed for {}: {}", metadata.getId(), e.getMessage(), e);
+            if (e instanceof java.io.FileNotFoundException) {
+                try {
+                    if (sardine.exists(url)) {
+                        log.warn("Buffer missing but file exists on WebDAV — marking as stored: {}", metadata.getId());
+                        metadata.setStatus(FileStatus.STORED_ON_NAS);
+                        metadata.setNasPath(url);
+                        metadata.setLastAttemptAt(LocalDateTime.now());
+                        repository.save(metadata);
+                        return;
+                    }
+                } catch (Exception ignored) {}
+            }
             metadata.setStatus(FileStatus.RETRYING);
             metadata.setRetryCount(metadata.getRetryCount() + 1);
             metadata.setLastAttemptAt(LocalDateTime.now());
