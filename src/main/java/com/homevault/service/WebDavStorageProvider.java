@@ -12,7 +12,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -37,10 +36,26 @@ public class WebDavStorageProvider implements NasStorageProvider {
     public WebDavStorageProvider(NasConnectionEntity connection, FileMetadataRepository repository) {
         this.providerId = connection.getId();
         this.baseUrl = normalizeTrailingSlash(connection.getHost());
-        this.remotePath = connection.getPath() != null ? connection.getPath() : "";
+        // Treat "/" and blank as "no sub-path" to prevent double-slash in URLs
+        String rawPath = connection.getPath();
+        this.remotePath = (rawPath != null && !rawPath.isBlank() && !rawPath.equals("/")) ? rawPath : "";
         this.repository = repository;
         this.sardine = SardineFactory.begin(connection.getUsername(), connection.getPassword());
         log.info("WebDAV provider configured: {}{} [id={}]", baseUrl, remotePath, providerId);
+        ensureRemotePathExists();
+    }
+
+    private void ensureRemotePathExists() {
+        if (remotePath.isEmpty()) return;
+        String dirUrl = buildUrl(null);
+        try {
+            if (!sardine.exists(dirUrl)) {
+                sardine.createDirectory(dirUrl);
+                log.info("Created WebDAV directory: {}", dirUrl);
+            }
+        } catch (Exception e) {
+            log.warn("Could not ensure WebDAV directory exists ({}): {}", dirUrl, e.getMessage());
+        }
     }
 
     private static String normalizeTrailingSlash(String url) {
@@ -78,10 +93,10 @@ public class WebDavStorageProvider implements NasStorageProvider {
 
         log.info("Uploading to WebDAV: {} -> {}", bufferPath, url);
 
-        try (InputStream is = Files.newInputStream(bufferPath)) {
-            String contentType = metadata.getMimeType() != null
-                    ? metadata.getMimeType() : "application/octet-stream";
-            sardine.put(url, is, contentType);
+        // Use File (repeatable entity) so Apache HttpClient can retry on transient failures
+        String contentType = metadata.getMimeType() != null ? metadata.getMimeType() : "application/octet-stream";
+        try {
+            sardine.put(url, bufferPath.toFile(), contentType);
         } catch (IOException e) {
             log.error("WebDAV upload failed for {}: {}", metadata.getId(), e.getMessage(), e);
             metadata.setStatus(FileStatus.RETRYING);

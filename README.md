@@ -13,12 +13,16 @@ A resilient file storage system for home NAS with guaranteed delivery. Files are
 - **File Preview**: Preview images and text files
 - **NAS Health Monitoring**: Real-time NAS availability checks
 - **Storage Quota Management**: Buffer disk space validation
+- **Multi-Protocol NAS**: SMB/CIFS and WebDAV backends, selectable per connection
+- **WebDAV Server**: Exposes buffered files as a WebDAV share at `/webdav/**`
+- **NAS Connection Management**: CRUD API for NAS connections; hot-swap active connection
 
 ## Tech Stack
 
 - **Backend**: Java 17, Spring Boot 3.2.3
 - **Database**: H2 (dev) / PostgreSQL (prod)
-- **NAS Protocol**: SMB via jcifs-ng
+- **NAS Protocol**: SMB via jcifs-ng; WebDAV via Sardine client
+- **WebDAV Server**: Custom Spring MVC controller (PROPFIND/GET/DELETE/OPTIONS at `/webdav/**`)
 - **Security**: JWT (jjwt), Spring Security, BCrypt (strength 12)
 - **Build**: Maven
 
@@ -217,6 +221,108 @@ Without `download=true`, the response is inline: images are returned with their 
 
 ---
 
+### NAS Connections (ADMIN only)
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/api/nas/connections` | List all NAS connections |
+| GET | `/api/nas/connections/{id}` | Get a single connection |
+| POST | `/api/nas/connections` | Create a new NAS connection |
+| PUT | `/api/nas/connections/{id}` | Update a connection |
+| DELETE | `/api/nas/connections/{id}` | Delete a connection |
+| POST | `/api/nas/connections/{id}/activate` | Set as the active NAS connection |
+| GET | `/api/nas/connections/{id}/test` | Test reachability of a connection |
+
+**Create SMB connection — request:**
+```json
+{
+  "name": "Home NAS",
+  "host": "192.168.1.100",
+  "share": "files",
+  "username": "nasuser",
+  "password": "secret",
+  "path": "/uploads",
+  "type": "SMB",
+  "port": null
+}
+```
+
+**Create WebDAV connection — request:**
+```json
+{
+  "name": "Cloud WebDAV",
+  "host": "https://nas.example.com/webdav/",
+  "share": null,
+  "username": "webdavuser",
+  "password": "secret",
+  "path": "My Files/uploads",
+  "type": "WEBDAV",
+  "port": null
+}
+```
+
+> For WebDAV, `host` is the full base URL (including protocol and base path). `share` is not used and should be `null`.
+
+**Response `201 Created` / `200 OK`:**
+```json
+{
+  "id": "550e8400-e29b-41d4-a716-446655440000",
+  "name": "Cloud WebDAV",
+  "host": "https://nas.example.com/webdav/",
+  "share": null,
+  "username": "webdavuser",
+  "path": "My Files/uploads",
+  "active": false,
+  "type": "WEBDAV",
+  "port": null,
+  "createdAt": "2026-04-28T10:00:00",
+  "updatedAt": "2026-04-28T10:00:00"
+}
+```
+
+**Test connection — response:**
+```json
+{"reachable": true}
+```
+
+---
+
+### NAS Browse (ADMIN only)
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/api/nas/browse` | List root directory of the active NAS connection |
+| GET | `/api/nas/browse?path=/subdir` | List a sub-directory |
+
+**Response `200 OK`:**
+```json
+[
+  {"name": "documents", "isDirectory": true, "size": null, "lastModified": "2026-04-28T09:00:00"},
+  {"name": "photo.jpg", "isDirectory": false, "size": 204800, "lastModified": "2026-04-27T18:30:00"}
+]
+```
+
+Returns `503 Service Unavailable` when no active connection exists.
+
+---
+
+### WebDAV Server
+
+HomeVault exposes buffered files as a read-accessible WebDAV collection at `/webdav/**`. All requests require JWT authentication.
+
+| Method | Path | Description |
+|--------|------|-------------|
+| PROPFIND | `/webdav/` | List all buffered files (207 Multi-Status) |
+| OPTIONS | `/webdav/` | Return supported WebDAV methods |
+| GET | `/webdav/{uuid}_{filename}` | Download a buffered file |
+| DELETE | `/webdav/{uuid}_{filename}` | Delete a buffered file |
+
+Files are exposed as `{uuid}_{originalFileName}` (e.g., `550e8400-..._report.pdf`).
+
+**Mount in Windows Explorer:** `http://localhost:8080/webdav/` (add `Authorization: Bearer <token>` header or use a WebDAV client such as Cyberduck/WinSCP that supports token auth).
+
+---
+
 ### Health Checks
 
 | Method | Path | Access | Description |
@@ -240,13 +346,21 @@ Without `download=true`, the response is inline: images are returned with their 
 ### Key Configuration Properties
 
 ```yaml
-# NAS SMB Configuration
+# NAS Configuration
 nas:
+  # SMB/CIFS backend — seeded on first startup if NAS_HOST is set
   smb:
-    host: ${NAS_HOST:192.168.1.100}
-    share: ${NAS_SHARE:files}
+    host: ${NAS_HOST:}
+    share: ${NAS_SHARE:}
     username: ${NAS_USER:}
     password: ${NAS_PASS:}
+    path: ${NAS_PATH:/}
+  # WebDAV backend — seeded on first startup if WEBDAV_URL is set
+  webdav:
+    url: ${WEBDAV_URL:}
+    username: ${WEBDAV_USER:}
+    password: ${WEBDAV_PASS:}
+    path: ${WEBDAV_PATH:/}
   buffer-dir: ${BUFFER_DIR:./upload_buffer}
   retry:
     initial-delay-ms: 30000
@@ -272,11 +386,15 @@ app:
 |----------|-------------|---------|
 | `APP_ADMIN_USERNAME` | Default admin username (first-start only) | `admin` |
 | `APP_ADMIN_PASSWORD` | Default admin password (first-start only) | `admin` |
-| `NAS_HOST` | NAS hostname or IP | `192.168.1.100` |
-| `NAS_SHARE` | SMB share name | `files` |
+| `NAS_HOST` | SMB NAS hostname or IP (seeds SMB connection on first start) | _(empty)_ |
+| `NAS_SHARE` | SMB share name | _(empty)_ |
 | `NAS_USER` | SMB username | _(empty)_ |
 | `NAS_PASS` | SMB password | _(empty)_ |
-| `NAS_PATH` | Path inside the share | `/` |
+| `NAS_PATH` | Path inside the SMB share | `/` |
+| `WEBDAV_URL` | Full WebDAV base URL, e.g. `https://nas.example.com/webdav/` (seeds WebDAV connection on first start) | _(empty)_ |
+| `WEBDAV_USER` | WebDAV username | _(empty)_ |
+| `WEBDAV_PASS` | WebDAV password | _(empty)_ |
+| `WEBDAV_PATH` | Sub-path within the WebDAV server | `/` |
 | `BUFFER_DIR` | Local upload buffer directory | `./upload_buffer` |
 | `JWT_SECRET` | Base64-encoded HMAC-SHA256 key (≥256 bits) | dev key |
 | `SPRING_PROFILES_ACTIVE` | Active profile (`local` or `internet`) | — |
@@ -353,10 +471,18 @@ docker-compose -f docker-compose-local.yml up -d
 Configure the required environment variables before starting. The easiest way is a `.env` file in the project root:
 
 ```env
+# Set either NAS_HOST (SMB) or WEBDAV_URL (WebDAV), or both.
+# If both are set, WebDAV is seeded first and activated by default.
 NAS_HOST=192.168.1.100
 NAS_SHARE=files
 NAS_USER=youruser
 NAS_PASS=yourpassword
+
+# WEBDAV_URL=https://nas.example.com/webdav/
+# WEBDAV_USER=webdavuser
+# WEBDAV_PASS=secret
+# WEBDAV_PATH=uploads
+
 DB_HOST=postgres
 DB_PORT=5432
 DB_USER=homevault
@@ -395,15 +521,24 @@ Client
   │
   ├─ POST /api/upload            →  FileUploadController
   │                                   └─ BufferStorageService (disk + DB, owner tagged)
-  │                                   └─ AsyncTransferService  ──────────────────────┐
-  │                                                                                   ▼
-  ├─ GET  /api/files             →  FileController   →  DB (filtered by owner)   NAS (SMB)
+  │                                   └─ AsyncTransferService  ──────────────────────────┐
+  │                                                                                       ▼
+  ├─ GET  /api/files             →  FileController   →  DB (filtered by owner)   NasConnectionManager
+  │                                                                                  │
+  ├─ GET  /api/nas/connections   →  NasConnectionController  →  NasConnectionService │
+  │                                                              (CRUD + activate)   │
+  │                                                                        ┌─────────┤
+  ├─ GET  /api/nas/browse        →  NasBrowseController  ─────────────────►│  SMB    │ (jcifs-ng)
+  │                                                                        │  WebDAV │ (Sardine)
+  ├─ PROPFIND /webdav/           →  HomeVaultWebDavController              └─────────┘
+  │           (lists buffered files; GET streams from buffer)
   │
   └─ GET  /api/profile           →  ProfileController  →  UserService  →  DB (users)
 
 RetryScheduler: exponential backoff re-queue for PENDING / RETRYING files
 StartupRecovery: re-queues stuck files after crash/restart
 AdminUserInitializer: creates default admin on first startup
+NasConnectionInitializer: seeds SMB/WebDAV connection from env vars on first startup
 ```
 
 ---

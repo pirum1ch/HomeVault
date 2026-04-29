@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "HomeVault API",
-    "description": "Complete API collection for HomeVault - Self-hosted NAS file storage.\n\n**Roles:**\n- `ADMIN` — full access: manage users, view/delete any file\n- `USER` — upload files, view/delete own files, update own profile\n\n**Quick start:**\n1. Run _Login as Admin_ → token saved automatically\n2. Create a user via _Create User_\n3. Run _Login as User_ → userToken saved automatically\n4. Upload and manage files",
+    "description": "Complete API collection for HomeVault - Self-hosted NAS file storage.\n\n**Roles:**\n- `ADMIN` — full access: manage users, view/delete any file, manage NAS connections\n- `USER` — upload files, view/delete own files, update own profile\n\n**Quick start:**\n1. Run _Login as Admin_ → token saved automatically\n2. Create a user via _Create User_\n3. Run _Login as User_ → userToken saved automatically\n4. Upload and manage files\n5. Create a NAS/WebDAV connection and browse the remote storage",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -33,6 +33,12 @@
       "value": "",
       "type": "string",
       "description": "Last created user ID — set automatically by Create User"
+    },
+    {
+      "key": "connectionId",
+      "value": "",
+      "type": "string",
+      "description": "Last created NAS connection ID — set automatically by Create Connection"
     }
   ],
   "item": [
@@ -81,7 +87,6 @@
                   "if (jsonData.token) {",
                   "    pm.collectionVariables.set('token', jsonData.token);",
                   "    console.log('Admin token saved. Role:', jsonData.role, '| Username:', jsonData.username);",
-                  "    // Role-based redirect hint:",
                   "    if (jsonData.role === 'ADMIN') {",
                   "        console.log('Redirect → /admin/users');",
                   "    } else {",
@@ -109,7 +114,7 @@
               "host": ["{{baseUrl}}"],
               "path": ["api", "auth", "login"]
             },
-            "description": "Login with admin credentials. JWT token is saved to `{{token}}` automatically.\n\nDefault credentials: `admin` / `admin` (change via `APP_ADMIN_USERNAME` / `APP_ADMIN_PASSWORD` env vars).\n\n**Response:**\n```json\n{\n  \"token\": \"eyJ...\",\n  \"username\": \"admin\",\n  \"role\": \"ADMIN\"\n}\n```\n\nФронт использует `role` для редиректа: `ADMIN → /admin/users`, `USER → /files`."
+            "description": "Login with admin credentials. JWT token is saved to `{{token}}` automatically.\n\nDefault credentials: `admin` / `admin` (change via `APP_ADMIN_USERNAME` / `APP_ADMIN_PASSWORD` env vars).\n\n**Response:**\n```json\n{\n  \"token\": \"eyJ...\",\n  \"username\": \"admin\",\n  \"role\": \"ADMIN\"\n}\n```"
           }
         },
         {
@@ -123,11 +128,6 @@
                   "if (jsonData.token) {",
                   "    pm.collectionVariables.set('userToken', jsonData.token);",
                   "    console.log('User token saved. Role:', jsonData.role, '| Username:', jsonData.username);",
-                  "    if (jsonData.role === 'ADMIN') {",
-                  "        console.log('Redirect → /admin/users');",
-                  "    } else {",
-                  "        console.log('Redirect → /files');",
-                  "    }",
                   "} else {",
                   "    console.error('Login failed:', JSON.stringify(jsonData));",
                   "}"
@@ -150,7 +150,7 @@
               "host": ["{{baseUrl}}"],
               "path": ["api", "auth", "login"]
             },
-            "description": "Login with regular user credentials. JWT token is saved to `{{userToken}}` automatically.\n\nCreate a user first via _3. User Management → Create User_.\n\n**Response:**\n```json\n{\n  \"token\": \"eyJ...\",\n  \"username\": \"john\",\n  \"role\": \"USER\"\n}\n```"
+            "description": "Login with regular user credentials. JWT token is saved to `{{userToken}}` automatically.\n\nCreate a user first via _3. User Management → Create User_."
           }
         },
         {
@@ -238,7 +238,7 @@
               "host": ["{{baseUrl}}"],
               "path": ["api", "admin", "users", "{{userId}}", "stats"]
             },
-            "description": "Returns file statistics for a specific user. Used in the admin panel.\n\n**ADMIN only.**\n\n**Response:**\n```json\n{\n  \"fileCount\": 42,\n  \"totalSizeBytes\": 1073741824,\n  \"lastActivity\": \"2026-04-18T10:00:00\"\n}\n```\n\n`lastActivity` is `null` if the user has no files."
+            "description": "Returns file statistics for a specific user.\n\n**ADMIN only.**\n\n**Response:**\n```json\n{\n  \"fileCount\": 42,\n  \"totalSizeBytes\": 1073741824,\n  \"lastActivity\": \"2026-04-18T10:00:00\"\n}\n```"
           }
         },
         {
@@ -275,7 +275,7 @@
               "host": ["{{baseUrl}}"],
               "path": ["api", "admin", "users"]
             },
-            "description": "Create a new USER. User ID is saved to `{{userId}}` automatically.\n\n**ADMIN only.**\n\nFields:\n- `name` — display name (required)\n- `username` — login (required, unique, min 3 chars)\n- `password` — min 6 chars\n- `role` — `ADMIN` or `USER`"
+            "description": "Create a new USER. User ID is saved to `{{userId}}` automatically.\n\n**ADMIN only.**"
           }
         },
         {
@@ -346,38 +346,6 @@
               "path": ["api", "admin", "users", "{{userId}}"]
             },
             "description": "Delete a user by ID. Returns `204 No Content`.\n\n**ADMIN only.** Cannot delete your own account."
-          }
-        },
-        {
-          "name": "Delete User — Self (should fail)",
-          "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "exec": [
-                  "// Decode token to get admin's own ID",
-                  "var token = pm.collectionVariables.get('token');",
-                  "if (token) {",
-                  "    var payload = JSON.parse(atob(token.split('.')[1]));",
-                  "    console.log('Attempting to delete self. Username in token:', payload.sub);",
-                  "    console.log('This should return 400 Bad Request.');",
-                  "}"
-                ],
-                "type": "text/javascript"
-              }
-            }
-          ],
-          "request": {
-            "method": "DELETE",
-            "header": [
-              { "key": "Authorization", "value": "Bearer {{token}}" }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/admin/users/{{userId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "admin", "users", "{{userId}}"]
-            },
-            "description": "Expected response: `400 Bad Request` — cannot delete your own account.\n\nSet `{{userId}}` to the current admin's own ID to test this case."
           }
         },
         {
@@ -460,7 +428,7 @@
               "host": ["{{baseUrl}}"],
               "path": ["api", "profile"]
             },
-            "description": "Update display name. Only the fields provided are changed. All fields are optional."
+            "description": "Update display name. Only the fields provided are changed."
           }
         },
         {
@@ -481,26 +449,6 @@
               "path": ["api", "profile"]
             },
             "description": "Change own password. Min 6 characters."
-          }
-        },
-        {
-          "name": "Update Profile — Name and Password",
-          "request": {
-            "method": "PUT",
-            "header": [
-              { "key": "Authorization", "value": "Bearer {{userToken}}" },
-              { "key": "Content-Type", "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n    \"name\": \"John Doe v2\",\n    \"password\": \"superSecret789\"\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/profile",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "profile"]
-            },
-            "description": "Update both name and password in one request."
           }
         }
       ]
@@ -559,23 +507,12 @@
               "host": ["{{baseUrl}}"],
               "path": ["api", "upload"]
             },
-            "description": "Upload a file as admin. Returns `202 Accepted`. File ID saved to `{{fileId}}`.\n\nAdmin can see this file in the full file list."
+            "description": "Upload a file as admin. Returns `202 Accepted`. File ID saved to `{{fileId}}`."
           }
         },
         {
           "name": "Upload File (as User)",
           "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "exec": [
-                  "if (!pm.collectionVariables.get('userToken')) {",
-                  "    console.warn('No user token. Run Login as User first.');",
-                  "}"
-                ],
-                "type": "text/javascript"
-              }
-            },
             {
               "listen": "test",
               "script": {
@@ -610,7 +547,7 @@
               "host": ["{{baseUrl}}"],
               "path": ["api", "upload"]
             },
-            "description": "Upload a file as a regular USER. Returns `202 Accepted`.\n\nThe file will be visible only to this user and to ADMIN."
+            "description": "Upload a file as a regular USER. Returns `202 Accepted`."
           }
         },
         {
@@ -648,30 +585,11 @@
               "host": ["{{baseUrl}}"],
               "path": ["api", "files"],
               "query": [
-                { "key": "page", "value": "0", "description": "Page number (0-based)" },
-                { "key": "size", "value": "25", "description": "Items per page (max 100)" }
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "25" }
               ]
             },
-            "description": "Admin sees **all files** from all users, sorted by `createdAt` descending.\n\n**Paginated response:**\n```json\n{\n  \"content\": [...],\n  \"totalElements\": 150,\n  \"totalPages\": 6,\n  \"page\": 0,\n  \"size\": 25\n}\n```\n\n`size` accepts: 10, 25, 50, 100 (max 100)."
-          }
-        },
-        {
-          "name": "List Files (as Admin — page 2, size 10)",
-          "request": {
-            "method": "GET",
-            "header": [
-              { "key": "Authorization", "value": "Bearer {{token}}" }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/files?page=1&size=10",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "files"],
-              "query": [
-                { "key": "page", "value": "1" },
-                { "key": "size", "value": "10" }
-              ]
-            },
-            "description": "Second page with 10 items per page."
+            "description": "Admin sees **all files** from all users, sorted by `createdAt` descending."
           }
         },
         {
@@ -705,7 +623,7 @@
               "host": ["{{baseUrl}}"],
               "path": ["api", "files", "{{fileId}}"]
             },
-            "description": "Get metadata for a specific file. Uses `{{fileId}}` (saved by Upload).\n\nUSER gets `404` if the file belongs to another user."
+            "description": "Get metadata for a specific file. Uses `{{fileId}}` (saved by Upload)."
           }
         },
         {
@@ -720,7 +638,7 @@
               "host": ["{{baseUrl}}"],
               "path": ["api", "files", "{{fileId}}", "preview"]
             },
-            "description": "Preview file content inline (default, no `download` param):\n- **Images** — full image with original MIME type, `Content-Disposition: inline`\n- **Text / JSON / XML / JS / Markdown** — first 64 KB as `text/plain`\n- **Other types** — returns MIME type string as JSON\n\nUSER gets `404` if the file belongs to another user."
+            "description": "Preview file content inline. Images: full image. Text: first 64 KB as text/plain."
           }
         },
         {
@@ -735,10 +653,10 @@
               "host": ["{{baseUrl}}"],
               "path": ["api", "files", "{{fileId}}", "preview"],
               "query": [
-                { "key": "download", "value": "true", "description": "Force browser download instead of inline display" }
+                { "key": "download", "value": "true" }
               ]
             },
-            "description": "Forces file download for **any file type** (PDF, archives, binaries, etc.).\n\nSets `Content-Disposition: attachment; filename=\"original.pdf\"` and `Content-Type: application/octet-stream`.\n\nUSER gets `404` if the file belongs to another user."
+            "description": "Forces file download with `Content-Disposition: attachment`."
           }
         },
         {
@@ -768,85 +686,348 @@
               "host": ["{{baseUrl}}"],
               "path": ["api", "files", "{{fileId}}"]
             },
-            "description": "USER can delete their own files. Returns `204 No Content`.\n\nReturns `404` if the file belongs to another user."
+            "description": "USER can delete their own files. Returns `204 No Content`."
           }
-        },
+        }
+      ]
+    },
+    {
+      "name": "6. NAS Connections (Admin only)",
+      "item": [
         {
-          "name": "Get File — Not Found",
+          "name": "List Connections",
           "request": {
             "method": "GET",
             "header": [
               { "key": "Authorization", "value": "Bearer {{token}}" }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/files/nonexistent-id-00000000",
+              "raw": "{{baseUrl}}/api/nas/connections",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "files", "nonexistent-id-00000000"]
+              "path": ["api", "nas", "connections"]
             },
-            "description": "Expected response: `404 Not Found`."
+            "description": "Returns all NAS/WebDAV connections. **ADMIN only.**"
           }
         },
         {
-          "name": "Get File — No Auth (should fail)",
+          "name": "Get Connection by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/nas/connections/{{connectionId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "nas", "connections", "{{connectionId}}"]
+            },
+            "description": "Get a specific connection by ID. Uses `{{connectionId}}` (saved by Create Connection)."
+          }
+        },
+        {
+          "name": "Create SMB Connection",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.id) {",
+                  "    pm.collectionVariables.set('connectionId', jsonData.id);",
+                  "    console.log('Connection ID saved: ' + jsonData.id + ' | type: ' + jsonData.type);",
+                  "} else {",
+                  "    console.error('Create connection failed:', JSON.stringify(jsonData));",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"Home NAS\",\n    \"host\": \"192.168.1.100\",\n    \"share\": \"files\",\n    \"username\": \"nas_user\",\n    \"password\": \"nas_pass\",\n    \"path\": \"/\",\n    \"type\": \"SMB\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/nas/connections",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "nas", "connections"]
+            },
+            "description": "Create an SMB connection. Connection ID saved to `{{connectionId}}` automatically.\n\n**ADMIN only.**\n\nFields:\n- `name` — unique display name (required)\n- `host` — NAS hostname or IP (required)\n- `share` — SMB share name (required for SMB)\n- `username` / `password` — SMB credentials (optional)\n- `path` — path inside the share (default `/`)\n- `type` — `SMB` (default) or `WEBDAV`\n\n**Response `201 Created`:**\n```json\n{\n  \"id\": \"550e8400-...\",\n  \"name\": \"Home NAS\",\n  \"host\": \"192.168.1.100\",\n  \"share\": \"files\",\n  \"type\": \"SMB\",\n  \"active\": false\n}\n```"
+          }
+        },
+        {
+          "name": "Create WebDAV Connection",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.id) {",
+                  "    pm.collectionVariables.set('connectionId', jsonData.id);",
+                  "    console.log('WebDAV connection saved: ' + jsonData.id);",
+                  "} else {",
+                  "    console.error('Create connection failed:', JSON.stringify(jsonData));",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"My WebDAV\",\n    \"host\": \"https://pirum1ch.crazedns.ru/webdav/\",\n    \"username\": \"test_test\",\n    \"password\": \"test_test_P@ssw0rd\",\n    \"path\": \"New Volume/test_test_folder\",\n    \"type\": \"WEBDAV\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/nas/connections",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "nas", "connections"]
+            },
+            "description": "Create a WebDAV connection. Connection ID saved to `{{connectionId}}` automatically.\n\n**ADMIN only.**\n\nFor WebDAV:\n- `host` — full base URL of the WebDAV server (including protocol and base path)\n- `share` — not required\n- `path` — sub-path within the WebDAV server\n- `type` — must be `WEBDAV`\n\n**Response `201 Created`:**\n```json\n{\n  \"id\": \"550e8400-...\",\n  \"name\": \"My WebDAV\",\n  \"host\": \"https://pirum1ch.crazedns.ru/webdav/\",\n  \"type\": \"WEBDAV\",\n  \"active\": false\n}\n```"
+          }
+        },
+        {
+          "name": "Update Connection",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"Renamed Connection\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/nas/connections/{{connectionId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "nas", "connections", "{{connectionId}}"]
+            },
+            "description": "Update connection fields. All fields are optional — only provided fields are changed.\n\n**ADMIN only.** If the connection is active, the manager reloads automatically."
+          }
+        },
+        {
+          "name": "Delete Connection",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/nas/connections/{{connectionId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "nas", "connections", "{{connectionId}}"]
+            },
+            "description": "Delete a connection. Returns `204 No Content`.\n\n**ADMIN only.** If the deleted connection was active, the active provider is unloaded."
+          }
+        },
+        {
+          "name": "Activate Connection",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/nas/connections/{{connectionId}}/activate",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "nas", "connections", "{{connectionId}}", "activate"]
+            },
+            "description": "Make this connection the active storage backend. All other connections are deactivated.\n\n**ADMIN only.** Only one connection can be active at a time — activating one deactivates all others.\n\n**Response `200 OK`:**\n```json\n{\n  \"id\": \"550e8400-...\",\n  \"active\": true\n}\n```"
+          }
+        },
+        {
+          "name": "Test Connection",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/nas/connections/{{connectionId}}/test",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "nas", "connections", "{{connectionId}}", "test"]
+            },
+            "description": "Test connectivity to the NAS/WebDAV server without activating it.\n\n**ADMIN only.**\n\n**Response `200 OK`:**\n```json\n{\n  \"connectionId\": \"550e8400-...\",\n  \"reachable\": true\n}\n```\n\n`reachable: false` means the server is unreachable with the stored credentials."
+          }
+        },
+        {
+          "name": "List Connections — No Auth (should fail)",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/files",
+              "raw": "{{baseUrl}}/api/nas/connections",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "files"]
+              "path": ["api", "nas", "connections"]
             },
             "description": "Expected response: `401 Unauthorized`."
+          }
+        },
+        {
+          "name": "List Connections — As USER (should fail)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{userToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/nas/connections",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "nas", "connections"]
+            },
+            "description": "Expected response: `403 Forbidden`."
           }
         }
       ]
     },
     {
-      "name": "6. End-to-End Workflows",
+      "name": "7. NAS Browse (Admin only)",
       "item": [
         {
-          "name": "Admin: Full Workflow",
-          "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "exec": [
-                  "console.log('Run these requests in order for the admin workflow:');",
-                  "console.log('1. Authentication → Login as Admin');",
-                  "console.log('2. File Operations → Upload File (as Admin)');",
-                  "console.log('3. File Operations → List Files (as Admin — sees all)');",
-                  "console.log('4. File Operations → Get File Details');",
-                  "console.log('5. File Operations → Preview File');",
-                  "console.log('6. File Operations → Delete File (as Admin)');"
-                ],
-                "type": "text/javascript"
-              }
-            }
-          ],
+          "name": "Browse Root Directory",
           "request": {
             "method": "GET",
-            "header": [],
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
             "url": {
-              "raw": "{{baseUrl}}/health",
+              "raw": "{{baseUrl}}/api/nas/browse",
               "host": ["{{baseUrl}}"],
-              "path": ["health"]
+              "path": ["api", "nas", "browse"]
             },
-            "description": "Reference request — describes the admin workflow.\n\n**Steps:**\n1. `Login as Admin` → saves `{{token}}`\n2. `Upload File (as Admin)` → saves `{{fileId}}`\n3. `List Files (as Admin)` → see all files\n4. `Get File Details` → check metadata\n5. `Preview File` → view content\n6. `Delete File (as Admin)` → cleanup"
+            "description": "List the root directory of the active NAS/WebDAV connection. Defaults to path `/`.\n\n**ADMIN only.**\n\n**Response `200 OK`:**\n```json\n[\n  { \"name\": \"docs\", \"path\": \"/docs\", \"isDirectory\": true, \"size\": 0, \"modifiedAt\": \"...\" },\n  { \"name\": \"photo.jpg\", \"path\": \"/photo.jpg\", \"isDirectory\": false, \"size\": 204800, \"modifiedAt\": \"...\" }\n]\n```\n\nReturns `503 Service Unavailable` when no connection is active."
           }
         },
         {
-          "name": "Admin: Create and Manage User",
+          "name": "Browse Sub-directory",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/nas/browse?path=/photos/2024",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "nas", "browse"],
+              "query": [
+                { "key": "path", "value": "/photos/2024", "description": "Directory path to browse" }
+              ]
+            },
+            "description": "List a specific sub-directory on the active NAS/WebDAV connection.\n\n**ADMIN only.**"
+          }
+        },
+        {
+          "name": "Browse — No Active Connection (503)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/nas/browse",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "nas", "browse"]
+            },
+            "description": "Expected response: `503 Service Unavailable` when no connection is active."
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. WebDAV Server (/webdav)",
+      "item": [
+        {
+          "name": "PROPFIND / (list buffered files)",
+          "request": {
+            "method": "PROPFIND",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Depth", "value": "1" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/webdav/",
+              "host": ["{{baseUrl}}"],
+              "path": ["webdav", ""]
+            },
+            "description": "Lists all locally-buffered HomeVault files as a WebDAV collection.\n\nReturns `207 Multi-Status` XML. Each file is listed as `{fileId}_{originalName}`.\n\nYou can also mount `{{baseUrl}}/webdav/` directly in:\n- **Windows Explorer**: Map Network Drive → `\\\\localhost@8080\\DavWWWRoot\\webdav\\`\n- **macOS Finder**: Connect to Server → `http://localhost:8080/webdav/`\n- **Cyberduck / WinSCP**: WebDAV (HTTP) → host `localhost`, port `8080`, path `/webdav/`\n\nNote: Requires admin token in the `Authorization` header."
+          }
+        },
+        {
+          "name": "OPTIONS / (WebDAV capabilities)",
+          "request": {
+            "method": "OPTIONS",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/webdav/",
+              "host": ["{{baseUrl}}"],
+              "path": ["webdav", ""]
+            },
+            "description": "Returns supported HTTP methods and `DAV: 1` header confirming WebDAV support.\n\n**Response headers:**\n```\nAllow: OPTIONS, GET, DELETE, PROPFIND\nDAV: 1\n```"
+          }
+        },
+        {
+          "name": "GET File (download from buffer)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/webdav/{{fileId}}_filename.ext",
+              "host": ["{{baseUrl}}"],
+              "path": ["webdav", "{{fileId}}_filename.ext"]
+            },
+            "description": "Download a file from the local buffer.\n\nReplace `{{fileId}}_filename.ext` with an actual path from the PROPFIND listing (e.g. `550e8400-e29b-41d4-a716-446655440000_report.pdf`).\n\nThe first 36 characters of the path segment are the file UUID; the remainder is the original name."
+          }
+        },
+        {
+          "name": "DELETE File",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/webdav/{{fileId}}_filename.ext",
+              "host": ["{{baseUrl}}"],
+              "path": ["webdav", "{{fileId}}_filename.ext"]
+            },
+            "description": "Delete a file from the local buffer and from the metadata database.\n\nReturns `204 No Content`.\n\n**Note:** This does not delete the file from the remote NAS/WebDAV server if it was already transferred."
+          }
+        }
+      ]
+    },
+    {
+      "name": "9. End-to-End Workflows",
+      "item": [
+        {
+          "name": "Admin: Full Upload Workflow",
           "event": [
             {
               "listen": "prerequest",
               "script": {
                 "exec": [
-                  "console.log('Run these requests in order:');",
+                  "console.log('Admin workflow:');",
                   "console.log('1. Authentication → Login as Admin');",
-                  "console.log('2. User Management → Create User (role: USER)');",
-                  "console.log('3. User Management → List All Users');",
-                  "console.log('4. User Management → Get User by ID');",
-                  "console.log('5. User Management → Delete User (when done)');"
+                  "console.log('2. File Operations → Upload File (as Admin)');",
+                  "console.log('3. File Operations → List Files (as Admin)');",
+                  "console.log('4. File Operations → Preview File');",
+                  "console.log('5. File Operations → Delete File (as Admin)');"
                 ],
                 "type": "text/javascript"
               }
@@ -860,7 +1041,37 @@
               "host": ["{{baseUrl}}"],
               "path": ["health"]
             },
-            "description": "Reference request — describes the user management workflow.\n\n**Steps:**\n1. `Login as Admin` → saves `{{token}}`\n2. `Create User (role: USER)` → saves `{{userId}}`\n3. `List All Users` → verify user was created\n4. `Get User by ID` → check details\n5. `Delete User` → remove when done"
+            "description": "**Steps:**\n1. `Login as Admin` → saves `{{token}}`\n2. `Upload File (as Admin)` → saves `{{fileId}}`\n3. `List Files (as Admin)` → see all files\n4. `Preview File` → view content\n5. `Delete File (as Admin)` → cleanup"
+          }
+        },
+        {
+          "name": "Admin: Setup WebDAV and Browse",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "console.log('WebDAV setup workflow:');",
+                  "console.log('1. Authentication → Login as Admin');",
+                  "console.log('2. NAS Connections → Create WebDAV Connection → saves connectionId');",
+                  "console.log('3. NAS Connections → Test Connection → verify reachable');",
+                  "console.log('4. NAS Connections → Activate Connection');",
+                  "console.log('5. NAS Browse → Browse Root Directory → list remote files');",
+                  "console.log('6. File Operations → Upload File → file transferred to WebDAV');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["health"]
+            },
+            "description": "**Steps:**\n1. `Login as Admin` → saves `{{token}}`\n2. `Create WebDAV Connection` → saves `{{connectionId}}`\n3. `Test Connection` → verify `reachable: true`\n4. `Activate Connection`\n5. `Browse Root Directory` → lists remote WebDAV contents\n6. `Upload File` → file buffered and transferred to WebDAV"
           }
         },
         {
@@ -877,8 +1088,7 @@
                   "console.log('4. File Operations → Upload File (as User)');",
                   "console.log('5. File Operations → List Files (as User) → own files only');",
                   "console.log('6. Profile → Get My Profile (User)');",
-                  "console.log('7. Profile → Update Profile — Change Name');",
-                  "console.log('8. File Operations → Delete File (as User)');"
+                  "console.log('7. Profile → Update Profile — Change Name');"
                 ],
                 "type": "text/javascript"
               }
@@ -892,7 +1102,7 @@
               "host": ["{{baseUrl}}"],
               "path": ["health"]
             },
-            "description": "Reference request — full regular user lifecycle.\n\n**Steps:**\n1. `Login as Admin`\n2. `Create User (role: USER)` → saves `{{userId}}`\n3. `Login as User` → saves `{{userToken}}`\n4. `Upload File (as User)` → saves `{{fileId}}`\n5. `List Files (as User)` → only own files shown\n6. `Get My Profile (User)`\n7. `Update Profile — Change Name`\n8. `Delete File (as User)` → cleanup"
+            "description": "**Steps:**\n1. `Login as Admin`\n2. `Create User (role: USER)` → saves `{{userId}}`\n3. `Login as User` → saves `{{userToken}}`\n4. `Upload File (as User)` → saves `{{fileId}}`\n5. `List Files (as User)` → only own files shown\n6. `Get My Profile (User)`\n7. `Update Profile — Change Name`"
           }
         }
       ]
